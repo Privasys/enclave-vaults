@@ -70,7 +70,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: Privasys/enclave-os-mini
-          ref: ${{ inputs.mini_ref || 'd2178392d628becba5ced98a6774bc6c50d368fb' }}
+          ref: ${{ inputs.mini_ref || '472ef0938a73716dc82f58281281fc4f694b9fd1' }}
           path: enclave-os-mini
           token: ${{ secrets.GITHUB_TOKEN }}
 
