@@ -61,11 +61,15 @@ Each vault holds **typed keys**. The supported `KeyType`s are:
 Every key carries a `KeyPolicy` with these surfaces:
 
 - `principals`: owner, managers, auditors (OIDC subjects or roles), and TEE principals named by attested measurement
-- `operations`: per-op rules (`Sign`, `Wrap`, `ExportKey`, ...) gated by composable `Condition`s (`AttestationMatches`, `ManagerApproval`, `TimeWindow`, `OidcStepUp`). `OidcStepUp` is the owner's wallet approval: a passkey step-up through the IdP, bound to the exact operation, the vaults it is for, and the key's policy version
+- `operations`: per-op rules (`Sign`, `Wrap`, `ExportKey`, ...) gated by composable `Condition`s (`AttestationMatches`, `ManagerApproval`, `TimeWindow`, `OidcStepUp`, `Approvals`). `OidcStepUp` is the owner's wallet approval: a passkey step-up through the IdP, bound to the exact operation, the vaults it is for, and the key's policy version
 - `mutability`: which fields the owner can edit, which a manager can edit, which are `immutable` for the life of the key
 - `lifecycle`: the key's lifetime (30 days by default, 90 days at most)
 
 A new key's policy asks for the owner's wallet approval on promote, policy update and delete (and export, for an exportable key), unless it opts out explicitly with `"approval": "none"`.
+
+**Several approvers.** An `Approvals` condition asks for a number of distinct approvers from a list: owners, holders (a person whose devices are listed in a holder record that the vaults keep, so a lost or added phone is a signed change to that record) and, on the development platform, pinned security keys. Each approval is bound to the same operation text as the owner's.
+
+**Hardware pinning.** A key's attestation profile can name the hardware platforms it is released to (`allowed_platform_ids`), so the key answers only to the named enclave code on the named machines.
 
 **Expiry and renewal.** Every key expires. The app that uses a key renews it before expiry into its next generation (`<name>/gen-<n>`), in place or onto another constellation, carrying the key's own policy; the previous generation is then retired.
 
@@ -107,7 +111,7 @@ Default IdP: **Privasys ID** (`https://privasys.id`, JWKS at `https://privasys.i
 
 Each key's policy names its OIDC principals: a subject (`sub`), optionally with `required_roles`, or a role alone, which names everyone holding that role (for example an app's team). The owner approves governing operations with a passkey step-up in their wallet, which Privasys ID turns into a short-lived token bound to that one operation.
 
-BYO IdP: set `oidc_issuer_url` on the vault binary and use `Principal::Oidc { issuer: "..." }` in `KeyPolicy.principals`.
+Other identity providers: on the development platform, a key names its own providers (issuer, audience and the claims to read) and each of its principals points at one, so a company's own tenant can name the people who use and approve its keys (wire formats §15). A key without providers uses the constellation's issuer.
 
 ## Repo layout
 
