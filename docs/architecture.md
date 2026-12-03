@@ -67,9 +67,9 @@ A vault holds **typed key objects**. Each `KeyObject` has a stable handle, a `Ke
 
 Each key carries a `KeyPolicy` organised into three independent surfaces:
 
-- **`principals`** — who is recognised at all: owner, optional managers, optional auditors, plus optional `Tee` (attested enclave), `Fido2`, and `Mtls` principals.
-- **`operations`** — per-operation rules of the form "operation X is allowed for principal P when condition C holds". Conditions compose: `AttestationMatches(profile)`, `ManagerApproval { fresh_for }`, `TimeWindow`, `CallerHoldsRole`, plus `All`/`Any`/`Not`.
-- **`mutability`** — which fields the owner can change unilaterally, which need a quorum of manager approvals, and which are `immutable` for the life of the key.
+- **`principals`** — who is recognised at all: owner, optional managers, optional auditors, plus optional `Tee` (attested enclave) principals. People are `Oidc` principals (the platform's identity provider or one the key names), `Holder`s or pinned security keys (`Credential`); the last two only approve.
+- **`operations`** — per-operation rules of the form "operation X is allowed for principal P when condition C holds". There are two conditions, and a rule may ask for both: `OidcStepUp`, the caller's own wallet approval bound to the operation, and `Approvals`, a number of distinct approvers from a list.
+- **`mutability`** — which fields the owner can change, which a manager can change, and which are `immutable` for the life of the key.
 
 The policy is part of the sealed state. `UpdatePolicy` is the only way it changes; each change is re-validated, gated by `mutability`, and appended to the audit log. A cross-cutting invariant: `required_oids` are **append/strengthen-only**, so an update can never downgrade an MR_APP key (which pins the app-id at OID 3.6) to a bare MR_ENCLAVE.
 

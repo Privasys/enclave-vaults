@@ -111,7 +111,7 @@ Default IdP: **Privasys ID** (`https://privasys.id`, JWKS at `https://privasys.i
 
 Each key's policy names its OIDC principals: a subject (`sub`), optionally with `required_roles`, or a role alone, which names everyone holding that role (for example an app's team). The owner approves governing operations with a passkey step-up in their wallet, which Privasys ID turns into a short-lived token bound to that one operation.
 
-Other identity providers: on the development platform, a key names its own providers (issuer, audience and the claims to read) and each of its principals points at one, so a company's own tenant can name the people who use and approve its keys (wire formats §15). A key without providers uses the constellation's issuer.
+Other identity providers: a key can name its own providers (issuer, audience and the claims to read) and each of its principals then points at one, so a company's own tenant can name the people who use and approve its keys (wire formats §15). A key without providers uses the constellation's issuer.
 
 ## Repo layout
 

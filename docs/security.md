@@ -54,7 +54,7 @@
 **Attack:** After an app is upgraded from `v(N)` to `v(N+1)`, an attacker runs the old `v(N)` build (or exploits a bug in it) to reconstruct a key the app should no longer expose through that version.
 
 **Mitigation:**
-- Promoting a new measurement is deliberately *additive* (so deploys can roll back), which means the old measurement stays authorised until it is retired. Retirement is a first-class, separate step: the owner lists the authorised measurements and revokes superseded ones via `UpdatePolicy`, which removes the old `Tee` from the policy so that version can no longer satisfy `AttestationMatches`.
+- Promoting a new measurement is deliberately *additive* (so deploys can roll back), which means the old measurement stays authorised until it is retired. Retirement is a first-class, separate step: the owner lists the authorised measurements and revokes superseded ones via `UpdatePolicy`, which removes the old `Tee` from the policy so that version no longer matches a TEE principal.
 - Guards keep it safe: the **current running measurement can never be retired** (its running deployment is the proof it holds the key), and the last remaining measurement cannot be removed, so revocation never bricks the key.
 
 **Residual risk:** between promoting `v(N+1)` and retiring `v(N)`, both versions are authorised by design. Retire promptly once `v(N+1)` is confirmed healthy; policies that must not tolerate the overlap can additionally gate the operation on a fresh manager approval or wallet step-up.
