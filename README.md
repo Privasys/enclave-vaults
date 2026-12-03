@@ -61,13 +61,13 @@ Each vault holds **typed keys**. The supported `KeyType`s are:
 Every key carries a `KeyPolicy` with these surfaces:
 
 - `principals`: owner, managers, auditors (OIDC subjects or roles), and TEE principals named by attested measurement
-- `operations`: per-op rules (`Sign`, `Wrap`, `ExportKey`, ...) gated by composable `Condition`s (`AttestationMatches`, `ManagerApproval`, `TimeWindow`, `OidcStepUp`, `Approvals`). `OidcStepUp` is the owner's wallet approval: a passkey step-up through the IdP, bound to the exact operation, the vaults it is for, and the key's policy version
+- `operations`: per-op rules (`Sign`, `Wrap`, `ExportKey`, ...) gated by composable `Condition`s (`OidcStepUp`, `Approvals`). `OidcStepUp` is the owner's wallet approval: a passkey step-up through the IdP, bound to the exact operation, the vaults it is for, and the key's policy version
 - `mutability`: which fields the owner can edit, which a manager can edit, which are `immutable` for the life of the key
 - `lifecycle`: the key's lifetime (30 days by default, 90 days at most)
 
 A new key's policy asks for the owner's wallet approval on promote, policy update and delete (and export, for an exportable key), unless it opts out explicitly with `"approval": "none"`.
 
-**Several approvers.** An `Approvals` condition asks for a number of distinct approvers from a list: owners, holders (a person whose devices are listed in a holder record that the vaults keep, so a lost or added phone is a signed change to that record) and, on the development platform, pinned security keys. Each approval is bound to the same operation text as the owner's.
+**Several approvers.** An `Approvals` condition asks for a number of distinct approvers from a list: owners, holders (a person whose devices are listed in a holder record that the vaults keep, so a lost or added phone is a signed change to that record) and pinned security keys. Each approval is bound to the same operation text as the owner's.
 
 **Hardware pinning.** A key's attestation profile can name the hardware platforms it is released to (`allowed_platform_ids`), so the key answers only to the named enclave code on the named machines.
 
@@ -91,7 +91,7 @@ Standard clients get the baseline operations. Operations a key gates on an attes
 
 ## Enclave-upgrade lifecycle and measurement retirement
 
-A key policy can name **attested measurements** (a `Tee` principal): a key answers only to specific enclave code. When a customer app's MRENCLAVE changes from `v(N)` to `v(N+1)`, the new measurement is added to the policy through a single primitive: `StagePendingProfile` puts it in a `pending` slot; `PromotePendingProfile` requires the owner's wallet approval, bound to the new measurement, before it merges into the policy's authorised set. The platform never auto-grants a new measurement access to customer key material: that is a protocol invariant, not a UX choice.
+A key policy can name **attested measurements** (a `Tee` principal): a key answers only to specific enclave code. When a customer app's MRENCLAVE changes from `v(N)` to `v(N+1)`, the new measurement is added to the policy through a single primitive: `StagePendingProfile` puts it in a `pending` slot; `PromotePendingProfile` requires the owner's wallet approval, bound to the new measurement, before it merges into the policy's authorised set. A staged profile keeps the attestation servers and TCB statuses of a build the key already accepts, so a promotion changes which code may use the key and never who attests it; changing those is a policy update. The platform never auto-grants a new measurement access to customer key material: that is a protocol invariant, not a UX choice.
 
 Promotion is **additive**: it authorises `v(N+1)` alongside `v(N)`, so a deploy can roll over or roll back cleanly. Retiring the old measurement is therefore a **separate, deliberate step** (`UpdatePolicy` removes a `Tee`): you first confirm `v(N+1)` actually holds the key (the running deployment is that proof). Tooling surfaces the authorised measurements and refuses to retire the current running one or the last remaining one, so an old version can be revoked while the key stays reachable.
 
