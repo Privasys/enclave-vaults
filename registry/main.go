@@ -20,6 +20,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 	"sync"
 	"time"
 )
@@ -181,15 +182,29 @@ func (s *VaultStore) HandleRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Optionally verify the vault's attestation quote
-	if attestationVerifyURL != "" && req.QuoteB64 != "" {
-		if err := verifyVaultQuote(req.QuoteB64); err != nil {
-			log.Printf("Attestation verification failed for vault %s: %v", req.ID, err)
-			jsonError(w, 403, "attestation verification failed: "+err.Error())
-			return
-		}
-		log.Printf("Attestation verification PASSED for vault %s (%s)", req.ID, req.Endpoint)
+	// Every registration is verified by the attestation server: without a
+	// server or a quote the vault is refused, never listed unchecked.
+	if attestationVerifyURL == "" {
+		jsonError(w, 403, "no attestation server configured: registration refused")
+		return
 	}
+	if req.QuoteB64 == "" {
+		jsonError(w, 403, "an attestation quote is required")
+		return
+	}
+	verified, err := verifyVaultQuote(req.QuoteB64)
+	if err != nil {
+		log.Printf("Attestation verification failed for vault %s: %v", req.ID, err)
+		jsonError(w, 403, "attestation verification failed: "+err.Error())
+		return
+	}
+	// The listed measurement is the one the server verified, not the one
+	// the request claims.
+	if !strings.EqualFold(verified.MREnclave, req.MREnclave) {
+		jsonError(w, 403, "the quote's MRENCLAVE does not match the request")
+		return
+	}
+	log.Printf("Attestation verification PASSED for vault %s (%s)", req.ID, req.Endpoint)
 
 	now := time.Now().UTC()
 	reg := &VaultRegistration{

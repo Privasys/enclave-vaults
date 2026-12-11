@@ -29,13 +29,13 @@ type verifyResponse struct {
 }
 
 // verifyVaultQuote sends a vault's attestation quote to the attestation
-// server for verification.  Returns nil if verification passed.
-func verifyVaultQuote(quoteB64 string) error {
+// server for verification. Returns the verdict if verification passed.
+func verifyVaultQuote(quoteB64 string) (verifyResponse, error) {
 	body, _ := json.Marshal(map[string]string{"quote": quoteB64})
 
 	req, err := http.NewRequest("POST", attestationVerifyURL, bytes.NewReader(body))
 	if err != nil {
-		return fmt.Errorf("create request: %w", err)
+		return verifyResponse{}, fmt.Errorf("create request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	if attestationAPIKey != "" {
@@ -45,7 +45,7 @@ func verifyVaultQuote(quoteB64 string) error {
 	client := &http.Client{Timeout: 30 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
-		return fmt.Errorf("attestation server request failed: %w", err)
+		return verifyResponse{}, fmt.Errorf("attestation server request failed: %w", err)
 	}
 	defer resp.Body.Close()
 
@@ -53,12 +53,12 @@ func verifyVaultQuote(quoteB64 string) error {
 
 	var result verifyResponse
 	if err := json.Unmarshal(respBody, &result); err != nil {
-		return fmt.Errorf("invalid attestation server response: %s", string(respBody))
+		return verifyResponse{}, fmt.Errorf("invalid attestation server response: %s", string(respBody))
 	}
 
 	if !result.Success {
-		return fmt.Errorf("%s: %s", result.Status, result.Error)
+		return verifyResponse{}, fmt.Errorf("%s: %s", result.Status, result.Error)
 	}
 
-	return nil
+	return result, nil
 }

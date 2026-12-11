@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -30,7 +31,7 @@ func TestRegisterAndList(t *testing.T) {
 	s := NewVaultStore(60 * time.Second)
 
 	// Register
-	body := `{"id":"v1","endpoint":"10.0.0.1:8443","mrenclave":"aabb"}`
+	body := `{"id":"v1","endpoint":"10.0.0.1:8443","mrenclave":"aabb","quote":"cQ=="}`
 	req := httptest.NewRequest("POST", "/api/register", strings.NewReader(body))
 	w := httptest.NewRecorder()
 	s.HandleRegister(w, req)
@@ -82,7 +83,7 @@ func TestHeartbeat(t *testing.T) {
 	s := NewVaultStore(60 * time.Second)
 
 	// Register first
-	body := `{"id":"v1","endpoint":"10.0.0.1:8443","mrenclave":"aabb"}`
+	body := `{"id":"v1","endpoint":"10.0.0.1:8443","mrenclave":"aabb","quote":"cQ=="}`
 	req := httptest.NewRequest("POST", "/api/register", strings.NewReader(body))
 	w := httptest.NewRecorder()
 	s.HandleRegister(w, req)
@@ -114,7 +115,7 @@ func TestHeartbeatNotFound(t *testing.T) {
 func TestEvictStale(t *testing.T) {
 	s := NewVaultStore(1 * time.Second) // 1s TTL
 
-	body := `{"id":"v1","endpoint":"10.0.0.1:8443","mrenclave":"aabb"}`
+	body := `{"id":"v1","endpoint":"10.0.0.1:8443","mrenclave":"aabb","quote":"cQ=="}`
 	req := httptest.NewRequest("POST", "/api/register", strings.NewReader(body))
 	w := httptest.NewRecorder()
 	s.HandleRegister(w, req)
@@ -139,7 +140,7 @@ func TestRegisterMultipleVaults(t *testing.T) {
 	s := NewVaultStore(60 * time.Second)
 
 	for i := 0; i < 10; i++ {
-		body := `{"id":"v` + string(rune('0'+i)) + `","endpoint":"10.0.0.1:` + string(rune('0'+i)) + `443","mrenclave":"aabb"}`
+		body := `{"id":"v` + string(rune('0'+i)) + `","endpoint":"10.0.0.1:` + string(rune('0'+i)) + `443","mrenclave":"aabb","quote":"cQ=="}`
 		req := httptest.NewRequest("POST", "/api/register", strings.NewReader(body))
 		w := httptest.NewRecorder()
 		s.HandleRegister(w, req)
@@ -196,5 +197,65 @@ func TestWrongMethods(t *testing.T) {
 		if w.Code != http.StatusMethodNotAllowed {
 			t.Errorf("%s %s: status = %d, want 405", tt.method, tt.path, w.Code)
 		}
+	}
+}
+
+// ---------------------------------------------------------------------------
+//  Attestation: every registration is verified
+// ---------------------------------------------------------------------------
+
+// TestMain points the registry at a fake attestation server that confirms
+// any quote as MRENCLAVE "aabb".
+func TestMain(m *testing.M) {
+	as := fakeAS(true, "aabb")
+	attestationVerifyURL = as.URL
+	code := m.Run()
+	as.Close()
+	os.Exit(code)
+}
+
+func fakeAS(success bool, mrenclave string) *httptest.Server {
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]any{"success": success, "mrenclave": mrenclave, "status": "x", "error": "refused"})
+	}))
+}
+
+func registerStatus(t *testing.T, body string) int {
+	t.Helper()
+	s := NewVaultStore(60 * time.Second)
+	w := httptest.NewRecorder()
+	s.HandleRegister(w, httptest.NewRequest("POST", "/api/register", strings.NewReader(body)))
+	return w.Code
+}
+
+func TestRegisterWithoutQuoteIsRefused(t *testing.T) {
+	if c := registerStatus(t, `{"id":"v1","endpoint":"10.0.0.1:8443","mrenclave":"aabb"}`); c != 403 {
+		t.Fatalf("status = %d, want 403", c)
+	}
+}
+
+func TestRegisterWithoutAttestationServerIsRefused(t *testing.T) {
+	saved := attestationVerifyURL
+	attestationVerifyURL = ""
+	defer func() { attestationVerifyURL = saved }()
+	if c := registerStatus(t, `{"id":"v1","endpoint":"10.0.0.1:8443","mrenclave":"aabb","quote":"cQ=="}`); c != 403 {
+		t.Fatalf("status = %d, want 403", c)
+	}
+}
+
+func TestRegisterWithAnotherMeasurementIsRefused(t *testing.T) {
+	if c := registerStatus(t, `{"id":"v1","endpoint":"10.0.0.1:8443","mrenclave":"ccdd","quote":"cQ=="}`); c != 403 {
+		t.Fatalf("status = %d, want 403", c)
+	}
+}
+
+func TestRegisterWithAnUnconfirmedQuoteIsRefused(t *testing.T) {
+	as := fakeAS(false, "aabb")
+	defer as.Close()
+	saved := attestationVerifyURL
+	attestationVerifyURL = as.URL
+	defer func() { attestationVerifyURL = saved }()
+	if c := registerStatus(t, `{"id":"v1","endpoint":"10.0.0.1:8443","mrenclave":"aabb","quote":"cQ=="}`); c != 403 {
+		t.Fatalf("status = %d, want 403", c)
 	}
 }
