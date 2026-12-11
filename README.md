@@ -38,7 +38,7 @@ Part of the [Privasys](https://privasys.org) Confidential Computing platform.
    The client SDK fans out across the constellation; vaults never talk to each other.
 ```
 
-The directory is served by the control plane (constellations and their member vaults, exposed at `GET /api/v1/vaults`). It replaced the standalone Attested Registry that earlier versions shipped; the trust model is unchanged (the directory is an untrusted phonebook, see [Trust boundaries](#trust-boundaries)). The legacy `registry/` code is kept in this repo for reference only.
+The directory is served by the control plane (constellations and their member vaults, exposed at `GET /api/v1/vaults`). It replaced the standalone Attested Registry that earlier versions shipped; the trust model is unchanged (the directory is an untrusted phonebook, see [Trust boundaries](#trust-boundaries)). The legacy `registry/` code is kept in this repo for reference only. It refuses a vault the attestation server has not confirmed, but the quote is not bound to the registered endpoint or ID, so a genuine vault's quote could be replayed to list another endpoint: do not deploy it or build on it.
 
 ## What's a vault, exactly?
 
