@@ -88,11 +88,19 @@ pub extern "C" fn ecall_run(config_json: *const u8, config_len: u64) -> i32 {
     // Attestation servers live in the core registry (their canonical hash is
     // stamped into the certificate at OID 2.3); the egress module reads them
     // from there when it verifies a peer's evidence.
-    let attestation_servers: Vec<enclave_os_common::protocol::AttestationServer> = config
-        .extra
-        .get("attestation_servers")
-        .map(|v| serde_json::from_value(v.clone()).unwrap_or_default())
-        .unwrap_or_default();
+    // A malformed list is refused, never read as empty: an empty list would
+    // start a vault that silently refuses every TEE principal.
+    let attestation_servers: Vec<enclave_os_common::protocol::AttestationServer> =
+        match config.extra.get("attestation_servers") {
+            None => Vec::new(),
+            Some(v) => match serde_json::from_value(v.clone()) {
+                Ok(list) => list,
+                Err(e) => {
+                    enclave_log_error!("attestation_servers: malformed list: {}", e);
+                    return -33;
+                }
+            },
+        };
     let (as_count, _as_hash) = enclave_os_common::attestation_servers::init(attestation_servers);
     enclave_log_info!("attestation servers: {} configured", as_count);
 
