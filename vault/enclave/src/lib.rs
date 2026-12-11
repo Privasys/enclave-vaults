@@ -88,11 +88,15 @@ pub extern "C" fn ecall_run(config_json: *const u8, config_len: u64) -> i32 {
     // Attestation servers live in the core registry (their canonical hash is
     // stamped into the certificate at OID 2.3); the egress module reads them
     // from there when it verifies a peer's evidence.
-    // A malformed list is refused, never read as empty: an empty list would
-    // start a vault that silently refuses every TEE principal.
+    // A vault without attestation servers would start and then refuse every
+    // TEE principal and every other vault, so a missing, empty or malformed
+    // list stops it here instead, loudly.
     let attestation_servers: Vec<enclave_os_common::protocol::AttestationServer> =
         match config.extra.get("attestation_servers") {
-            None => Vec::new(),
+            None => {
+                enclave_log_error!("attestation_servers: none configured (--attestation-servers)");
+                return -33;
+            }
             Some(v) => match serde_json::from_value(v.clone()) {
                 Ok(list) => list,
                 Err(e) => {
@@ -101,6 +105,10 @@ pub extern "C" fn ecall_run(config_json: *const u8, config_len: u64) -> i32 {
                 }
             },
         };
+    if attestation_servers.iter().all(|s| s.url.trim().is_empty()) {
+        enclave_log_error!("attestation_servers: the list names no server (--attestation-servers)");
+        return -33;
+    }
     let (as_count, _as_hash) = enclave_os_common::attestation_servers::init(attestation_servers);
     enclave_log_info!("attestation servers: {} configured", as_count);
 
