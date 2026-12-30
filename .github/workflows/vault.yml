@@ -35,6 +35,8 @@ permissions:
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: privasys/enclave-vault
+  # The enclave-os-mini commit a release is tested and built from.
+  MINI_SHA: 88576623ae53cd6b47ba44b0988960034ac9c755
 
 jobs:
   # ────────────────────────────────────────────────────────────────────────
@@ -58,6 +60,25 @@ jobs:
           echo "Resolved version: ${VERSION}"
 
   # ────────────────────────────────────────────────────────────────────────
+  # The vault crate's own tests, on the enclave-os-mini commit being built.
+  # Nothing is published unless they pass. A commit older than
+  # scripts/vault-tests.sh fails here, so it cannot be released either.
+  # ────────────────────────────────────────────────────────────────────────
+  vault-tests:
+    name: Vault unit tests
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: Privasys/enclave-os-mini
+          ref: ${{ inputs.mini_ref || env.MINI_SHA }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test the vault crate
+        run: bash scripts/vault-tests.sh
+
+  # ────────────────────────────────────────────────────────────────────────
   # 1. Build the vault enclave using enclave-os-mini's build infrastructure
   # ────────────────────────────────────────────────────────────────────────
   build-vault:
@@ -77,7 +98,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: Privasys/enclave-os-mini
-          ref: ${{ inputs.mini_ref || '88576623ae53cd6b47ba44b0988960034ac9c755' }}
+          ref: ${{ inputs.mini_ref || env.MINI_SHA }}
           path: enclave-os-mini
           token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -180,7 +201,7 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────
   image:
     if: startsWith(github.ref, 'refs/tags/vault-v')
-    needs: [resolve, build-vault]
+    needs: [resolve, vault-tests, build-vault]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
@@ -223,7 +244,7 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────
   release:
     if: startsWith(github.ref, 'refs/tags/vault-v')
-    needs: [resolve, build-vault, image]
+    needs: [resolve, vault-tests, build-vault, image]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
